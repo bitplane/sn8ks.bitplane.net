@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>sn8ks</title>
+    
+    <link rel="icon" href="favicon.ico">
+    <style>
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+      body { display: grid; place-items: center; }
+      canvas { display: block; width: 100vw; height: 100vh; outline: none; image-rendering: pixelated; }
+      #gate { position: fixed; z-index: 1; inset: 0; display: grid; place-items: center; color: #aaa; font: 1rem monospace; }
+      #start { position: absolute; inset: 0; background: transparent; border: none; cursor: pointer; }
+      #start:focus-visible { outline: 2px solid cyan; outline-offset: -3px; }
+      footer { position: absolute; right: 1rem; bottom: .35rem; font-size: .8rem; }
+      a { color: inherit; }
+    </style>
+  <link rel="modulepreload" href="/sn8ks-b0e005cf75a463f0.js" crossorigin="anonymous" integrity="sha384-bpySrFNgPSJk0KNJz8zxEs3l95qQ7PJwDxH7BaPLIsQI3aGxo4dzR2iUCZm2F0aE"><link rel="modulepreload" href="/snippets/sn8kore-0e2651839057e04c/src/host/input_method_web.js" crossorigin="anonymous" integrity="sha384-EAfbWY/nTYHkV4CeMK3cyh5v88G6taoQYSj5N3L8CPX6kTNQacg+wH9SqGN/eM0B"><link rel="preload" href="/sn8ks-915c1c351ef0d056_bg.wasm" crossorigin="anonymous" integrity="sha384-dDwXb8uLEEanvysGWQQ3G7X+J7Q68qqi/MjYwnjwBGQAHV0gRkHza8n0aM4OVu1+" as="fetch" type="application/wasm"></head>
+  <body>
+    <main id="gate">
+      <span role="status">loading…</span>
+      <button id="start" type="button" aria-label="Start SN8KS" disabled></button>
+      <footer><span id="version"></span> · <a href="downloads/">downloads</a></footer>
+    </main>
+    
+    <script>
+      const gate = document.querySelector("#gate");
+      const button = document.querySelector("#start");
+      const statusText = gate.querySelector("[role=status]");
+      function failed(error) {
+        statusText.textContent = "Could not start SN8KS. Reload to retry.";
+        console.error(error);
+      }
+      function boot() {
+        try {
+          const bindings = window.wasmBindings;
+          const activate = bindings.start();
+          document.querySelector("#version").textContent = "v" + bindings.version();
+          statusText.remove();
+          button.disabled = false;
+          const input = new AbortController();
+          function play(event) {
+            if (event.type === "keydown" && (event.repeat || event.ctrlKey || event.metaKey ||
+                event.altKey || event.key === "Tab" || event.target.closest("a"))) return;
+            event.preventDefault();
+            event.stopPropagation();
+            input.abort();
+            activate();
+            gate.remove();
+            document.querySelector("canvas")?.focus();
+          }
+          button.addEventListener("click", play, { signal: input.signal });
+          window.addEventListener("keydown", play, { capture: true, signal: input.signal });
+        } catch (error) {
+          failed(error);
+        }
+      }
+      // Trunk publishes the bindings before it awaits WebAssembly initialisation.
+      window.addEventListener("TrunkApplicationStarted", boot, { once: true });
+      window.addEventListener("TrunkApplicationStartupFailed", event => failed(event.detail.error), { once: true });
+    </script>
+    
+<script type="module">
+import init, * as bindings from '/sn8ks-b0e005cf75a463f0.js';
+
+window.wasmBindings = bindings;
+
+let wasm;
+try {
+
+    wasm = await init({ module_or_path: '/sn8ks-915c1c351ef0d056_bg.wasm' });
+} catch (error) {
+    dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
+    throw error;
+}
+
+
+dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
+
+</script>
+  </body>
+</html>
